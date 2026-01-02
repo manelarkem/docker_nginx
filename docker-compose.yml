@@ -1,0 +1,61 @@
+services:
+  app:
+    build: ./docker_exercice/api
+    container_name: docker_exercice
+    environment:
+      FLASK_ENV: development
+      DATABASE_HOST: db
+      DATABASE_USER: root
+      DATABASE_PASSWORD: root
+      DATABASE_NAME: beer
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+    networks:
+      - network
+  
+  db:
+    build: ./docker_exercice/sql
+    container_name: db-beers
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: beer
+    volumes:
+      - db-beers-data:/var/lib/mysql
+      - .docker_exercice/sql/:/docker-entrypoint-initdb.d/
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-psecret"]
+      timeout: 20s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  fastapi:
+    build: ./docker_fastapi
+    container_name: docker_fastapi
+    networks:
+      - network
+  
+  nginx:
+    image: nginx:latest
+    container_name: docker_nginx
+    ports:
+      - "443:443"
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - app
+      - fastapi
+    restart: unless-stopped
+    networks:
+      - network
+
+volumes:
+  db-beers-data:
+
+networks:
+  network:
+
+    
